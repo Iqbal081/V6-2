@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="theme-color" content="#050608"/>
+  <title>ChainForge — Multi-Chain Token Deployer</title>
+  <meta name="description" content="Deploy real ERC-20, BEP-20, SPL, and SUI Move tokens from your browser. 7 networks. $15 base fee. No backend. You own 100%."/>
+  <meta property="og:title" content="ChainForge — Multi-Chain Token Deployer"/>
+  <meta property="og:description" content="Deploy tokens on 7 blockchains directly from your browser. Real solc.js compilation. $15 flat fee."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Fira+Code:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+
+<div id="cur1"></div>
+<div id="cur2"></div>
+<div class="confetti-container" id="confettiCon"></div>
+
+<!-- SUCCESS OVERLAY -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-emoji">🚀</div>
+  <div class="success-title">Token Deployed!</div>
+  <div class="success-sub">
+    <strong id="so-name"></strong> is live on <strong id="so-chain"></strong><br/>
+    Features: <span id="so-feats" style="color:var(--acc)"></span><br/>
+    Fee paid: <span id="so-total"></span> &nbsp;·&nbsp; Time: <span id="so-elapsed"></span>
+  </div>
+  <div class="success-addr" id="so-addr" title="Click to copy"></div>
+  <div class="success-btns">
+    <a class="btn-p" id="so-explorer" href="#" target="_blank" rel="noopener">View on Explorer →</a>
+    <a class="btn-g" id="so-tx" href="#" target="_blank" rel="noopener">Deploy Tx</a>
+    <button class="btn-g" onclick="closeSuccessOverlay()">Close</button>
+  </div>
+</div>
+
+<!-- WALLET / PROFILE MODAL -->
+<div class="overlay" id="walletOverlay" onclick="if(event.target===this)closeWalletModal()">
+  <div class="modal sm">
+    <div class="mhd">
+      <div>
+        <div class="mhd-title">Wallet</div>
+        <div class="mhd-sub" id="wModalSub">Connect to deploy tokens</div>
+      </div>
+      <button class="mclose" onclick="closeWalletModal()">✕</button>
+    </div>
+    <div class="wallet-tabs">
+      <button class="wtab active" data-tab="connect" onclick="showWalletTab('connect')">Connect</button>
+      <button class="wtab" data-tab="profile" onclick="showWalletTab('profile')">Profile</button>
+    </div>
+
+    <!-- Connect Tab -->
+    <div id="wTabConnect">
+      <div id="wlistWrap">
+        <div class="wsec" id="wDetSec" style="display:none">Detected</div>
+        <div class="wlist" id="wDetList"></div>
+        <div class="wsec">All Wallets</div>
+        <div class="wlist" id="wAllList"></div>
+      </div>
+      <div class="wspin" id="wspin">
+        <div class="wspin-ring"></div>
+        <div class="wspin-msg" id="wSpinMsg">Connecting...</div>
+      </div>
+      <div class="werr" id="werr"></div>
+    </div>
+
+    <!-- Profile Tab -->
+    <div id="wTabProfile" style="display:none">
+      <div class="mbody">
+        <div class="profile-avatar" id="profileAvatar" onclick="document.getElementById('avatarInput').click()" title="Click to upload photo">
+          🧑‍💻
+          <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="handleAvatar(event)"/>
+        </div>
+        <div class="profile-avatar-hint">Click to upload photo</div>
+
+        <div class="profile-row">
+          <div class="pfield">
+            <label>Username</label>
+            <input id="profileUsername" placeholder="satoshi"/>
+          </div>
+          <div class="pfield">
+            <label>Display Email</label>
+            <input id="profileEmail" placeholder="you@example.com" type="email"/>
+          </div>
+        </div>
+
+        <div style="font-family:var(--m);font-size:8px;letter-spacing:1.2px;color:var(--muted);text-transform:uppercase;margin:12px 0 6px">Wallet Info</div>
+        <div class="profile-row">
+          <div class="pfield">
+            <label>Address</label>
+            <input id="pWalletAddr" readonly style="color:var(--green);font-size:9px" placeholder="Not connected"/>
+          </div>
+          <div class="pfield">
+            <label>Balance</label>
+            <input id="pWalletBal" readonly style="color:var(--acc)" placeholder="—"/>
+          </div>
+        </div>
+        <div class="profile-row">
+          <div class="pfield">
+            <label>Network</label>
+            <input id="pWalletNet" readonly style="color:var(--blue)" placeholder="—"/>
+          </div>
+          <div class="pfield">
+            <label>Chain ID</label>
+            <input id="pChainId" readonly style="color:var(--dim)" placeholder="—"/>
+          </div>
+        </div>
+
+        <div class="gmail-row">
+          <div class="gmail-l">
+            <span>📧</span>
+            <div>
+              <div>Gmail</div>
+              <div style="font-family:var(--m);font-size:9px;color:var(--dim)" id="gmailEmail">Not linked</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="gmail-badge off" id="gmailBadge">NOT LINKED</span>
+            <button class="cb-btn primary" onclick="linkGmail()">Link</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;padding:10px 12px;background:var(--card);border:1px solid var(--b1);border-radius:6px">
+          <div style="font-family:var(--m);font-size:8px;letter-spacing:1px;color:var(--dim);text-transform:uppercase;margin-bottom:8px">Deploy Stats</div>
+          <div style="display:flex;justify-content:space-between;font-family:var(--m);font-size:10px;color:var(--dim)">
+            <span>This session</span><strong style="color:var(--w)" id="pDeploys">0</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-family:var(--m);font-size:10px;color:var(--dim);margin-top:4px">
+            <span>All time</span><strong style="color:var(--acc)" id="pDeploysTotal">0</strong>
+          </div>
+        </div>
+      </div>
+      <div style="padding:10px 16px;border-top:1px solid var(--b1)">
+        <button class="deploy-btn" style="margin:0;flex:1;padding:10px;font-size:10px;width:100%" onclick="saveProfile()">Save Profile</button>
+      </div>
+    </div>
+
+    <div class="wmfoot">Keys are never stored. All deploys are on-chain and irreversible.</div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <a class="logo" href="/">
+    <div class="logo-mark">⚒</div>
+    ChainForge
+  </a>
+  <div class="nav-center">
+    <a class="nav-a" href="#">Docs</a>
+    <a class="nav-a" href="#">GitHub</a>
+    <a class="nav-a" href="#">Community</a>
+  </div>
+  <div class="nav-r">
+    <div class="nav-sep"></div>
+    <button class="connect-btn" id="connectBtn" onclick="openWalletModal()">
+      <span class="live-dot"></span>
+      <span id="connectLabel">Connect Wallet</span>
+    </button>
+  </div>
+</nav>
+
+<!-- CONNECTED WALLET BAR -->
+<div id="connBar">
+  <div class="cb-l">
+    <div class="cb-pill"><div class="cb-dot"></div><span class="cb-label">Wallet:</span><span class="cb-val" id="cb-wallet">—</span></div>
+    <div class="cb-pill"><span class="cb-label">Address:</span><span class="cb-val" id="cb-addr">—</span></div>
+    <div class="cb-pill"><span class="cb-label">Network:</span><span class="cb-val" id="cb-net">—</span></div>
+    <div class="cb-pill"><span class="cb-label">Balance:</span><span class="cb-val" id="cb-bal" style="color:var(--green)">—</span></div>
+  </div>
+  <div class="cb-r">
+    <button class="cb-btn" onclick="doCopyAddr()">Copy Address</button>
+    <button class="cb-btn primary" onclick="openProfileModal()">Profile</button>
+    <button class="cb-btn" onclick="doSwitchNet()">Switch Network</button>
+    <button class="cb-btn danger" onclick="doDisconnect()">Disconnect</button>
+  </div>
+</div>
+
+<!-- LIVE PRICE BAR -->
+<div id="priceBar"></div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg">
+    <div class="hero-grid"></div>
+    <div class="hero-glow"></div>
+    <div class="hero-glow2"></div>
+    <div class="hero-orb"></div>
+  </div>
+  <div class="hero-content">
+    <div class="hero-tag">Multi-chain token infrastructure v6</div>
+    <h1 class="hero-h1">Deploy any token.<br/><span class="dim">Any chain.</span></h1>
+    <div class="hero-bot">
+      <p class="hero-desc">Real on-chain deployment across 7 networks. Browser-compiled Solidity via solc.js WASM. $15 flat fee + $5 per feature. You own 100%.</p>
+      <div class="hero-btns">
+        <button class="btn-p" onclick="document.getElementById('appSection').scrollIntoView({behavior:'smooth'})">Start Deploying →</button>
+        <button class="btn-g" onclick="openWalletModal()">Connect Wallet</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat"><div class="stat-n" id="statDeploys">0</div><div class="stat-l">Contracts Deployed</div></div>
+  <div class="stat"><div class="stat-n">7</div><div class="stat-l">Networks</div></div>
+  <div class="stat"><div class="stat-n">25+</div><div class="stat-l">ERC-20 Features</div></div>
+  <div class="stat"><div class="stat-n">$15</div><div class="stat-l">Base Fee</div></div>
+  <div class="stat"><div class="stat-n">0%</div><div class="stat-l">Supply Cut</div></div>
+  <div class="stat"><div class="stat-n" id="statDeploys2">0</div><div class="stat-l">Live Tokens</div></div>
+</div>
+
+<!-- APP — 3 COLUMN -->
+<div class="app" id="appSection">
+
+  <!-- LEFT sidebar: chain/type selector -->
+  <div class="sidebar" id="sidebarEl"></div>
+
+  <!-- CENTER: token configuration panel -->
+  <div class="panel" id="panelEl">
+    <div class="panel-inner">
+      <div style="color:var(--dim);font-family:var(--m);font-size:11px;text-align:center;padding:60px 20px">
+        ← Select a token type from the sidebar
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: summary + steps + deploy -->
+  <div class="rpanel" id="rpanel">
+
+    <div class="rp-section" id="rpanelSummary">
+      <div class="rp-label">Order Summary</div>
+      <div style="font-family:var(--m);font-size:10px;color:var(--muted)">Select a token type to see pricing.</div>
+    </div>
+
+    <div class="rp-section" id="stepsWrap" style="display:none">
+      <div class="rp-label">Deploy Progress</div>
+      <div class="step-row">
+        <div class="step-num" id="sn1">1</div>
+        <div class="step-info"><div class="step-txt" id="st1">Switch network</div><div class="step-time" id="stm1"></div></div>
+      </div>
+      <div class="step-row">
+        <div class="step-num" id="sn2">2</div>
+        <div class="step-info"><div class="step-txt" id="st2">Pay platform fee</div><div class="step-time" id="stm2"></div></div>
+      </div>
+      <div class="step-row">
+        <div class="step-num" id="sn3">3</div>
+        <div class="step-info"><div class="step-txt" id="st3">Compile contract</div><div class="step-time" id="stm3"></div></div>
+      </div>
+      <div class="step-row">
+        <div class="step-num" id="sn4">4</div>
+        <div class="step-info"><div class="step-txt" id="st4">Estimate gas</div><div class="step-time" id="stm4"></div></div>
+      </div>
+      <div class="step-row">
+        <div class="step-num" id="sn5">5</div>
+        <div class="step-info"><div class="step-txt" id="st5">Deploy &amp; verify</div><div class="step-time" id="stm5"></div></div>
+      </div>
+    </div>
+
+    <div style="margin-top:auto">
+      <button class="deploy-btn" id="deployBtn">
+        <div class="btn-spin"></div>
+        <span class="btn-lbl">Deploy Token →</span>
+      </button>
+      <div class="status-msg" id="statusMsg"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- INFO STRIP -->
+<div class="info-strip">
+  <div class="is-item">
+    <div class="is-num">01</div>
+    <h3 class="is-title">Browser Compilation</h3>
+    <p class="is-desc">Solidity compiled via solc.js WASM — same engine as Remix IDE. Contract source built from your exact inputs. Bytecode verifiable on any block explorer.</p>
+  </div>
+  <div class="is-item">
+    <div class="is-num">02</div>
+    <h3 class="is-title">Fee Verified On-Chain</h3>
+    <p class="is-desc">Fee transaction confirmed on-chain before deploy starts. to/from/value/status verified against live chain state. Cannot be bypassed from DevTools.</p>
+  </div>
+  <div class="is-item">
+    <div class="is-num">03</div>
+    <h3 class="is-title">Auto-Retry × 3</h3>
+    <p class="is-desc">Gas estimated with +40% safety buffer. On failure, retries up to 3× with +15% gas bump each attempt. Clear error messages every step.</p>
+  </div>
+  <div class="is-item">
+    <div class="is-num">04</div>
+    <h3 class="is-title">Full Ownership</h3>
+    <p class="is-desc">Your wallet is set as contract owner on deploy. Mint, pause, blacklist — callable only by you. No proxy admin keys, no hidden upgrades.</p>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <span>© 2025 ChainForge</span>
+  <div class="footer-links">
+    <a href="#">Terms</a>
+    <a href="#">Privacy</a>
+    <a href="#">Docs</a>
+    <a href="#">Discord</a>
+    <a href="#">GitHub</a>
+  </div>
+</footer>
+
+<!-- CDN (loaded first, before our scripts) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<!-- Our modules — order is critical -->
+<script src="/js/chains.js"></script>
+<script src="/js/features.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/pricing.js"></script>
+<script src="/js/wallets.js"></script>
+<script src="/js/deploy-evm.js"></script>
+<script src="/js/deploy-solana.js"></script>
+<script src="/js/deploy-sui.js"></script>
+<script src="/js/app.js"></script>
+
+<!-- Cursor + profile helpers (inline, runs after all scripts) -->
+<script>
+(function(){
+  // Custom cursor
+  const c1=document.getElementById('cur1'),c2=document.getElementById('cur2');
+  let mx=0,my=0,cx=0,cy=0;
+  document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;c1.style.left=mx+'px';c1.style.top=my+'px';});
+  (function raf(){cx+=(mx-cx)*.14;cy+=(my-cy)*.14;c2.style.left=cx+'px';c2.style.top=cy+'px';requestAnimationFrame(raf);})();
+  const hs='button,a,.witem,.sb-item,.fc-toggle,.pb-item,.connect-btn,.deploy-btn';
+  document.addEventListener('mouseover',e=>{if(e.target.closest(hs))c2.classList.add('big');});
+  document.addEventListener('mouseout', e=>{if(e.target.closest(hs))c2.classList.remove('big');});
+  document.addEventListener('mousedown',()=>c2.classList.add('click'));
+  document.addEventListener('mouseup',  ()=>c2.classList.remove('click'));
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){closeWalletModal();closeSuccessOverlay();}
+  });
+
+  // Restore saved avatar
+  if(Profile&&Profile.avatar){
+    const av=document.getElementById('profileAvatar');
+    if(av)av.innerHTML=`<img src="${Profile.avatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover"/>`;
+  }
+
+  // Profile tab: fill wallet data when switching to it
+  document.querySelectorAll('.wtab').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if(btn.dataset.tab!=='profile')return;
+      const $=id=>document.getElementById(id);
+      if(WS.connected){
+        $('pWalletAddr').value=(WS.evmAddress||WS.solAddress||'');
+        $('pWalletBal').value=(WS.evmBalance||WS.solBalance||'—')+' '+getConnectedNative();
+        $('pWalletNet').value=getConnectedChainName();
+        $('pChainId').value=WS.evmChainId||'SOL';
+      }
+      $('pDeploys').textContent=AppState.deploys;
+      $('pDeploysTotal').textContent=AppState.deploys;
+      $('profileUsername').value=Profile.username||'';
+      $('profileEmail').value=Profile.email||'';
+      if(Profile.gmailLinked){
+        $('gmailBadge').className='gmail-badge on';
+        $('gmailBadge').textContent='LINKED';
+        $('gmailEmail').textContent=localStorage.getItem('cf_gmail')||Profile.email;
+      }
+    });
+  });
+})();
+
+function handleAvatar(e){
+  const file=e.target.files[0];if(!file)return;
+  if(file.size>2*1024*1024){alert('Max 2MB for avatar.');return;}
+  const r=new FileReader();
+  r.onload=ev=>{
+    document.getElementById('profileAvatar').innerHTML=`<img src="${ev.target.result}" style="width:100%;height:100%;border-radius:50%;object-fit:cover"/>`;
+    localStorage.setItem('cf_avatar',ev.target.result);
+    Profile.avatar=ev.target.result;
+  };
+  r.readAsDataURL(file);
+}
+</script>
+</body>
+</html>
